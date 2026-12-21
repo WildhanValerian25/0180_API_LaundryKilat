@@ -7,6 +7,8 @@ const pool = mysql.createPool({
   database: process.env.DB_NAME,
   waitForConnections: true,
   connectionLimit: 10,
+  // Kolom DECIMAL (harga, berat) dikirim sebagai angka, bukan string "15000.00"
+  decimalNumbers: true,
 });
 
 module.exports = pool;
