@@ -2,7 +2,7 @@
 REST API untuk aplikasi Laundry Kilat (Express.js + MySQL + JWT).
 
 **Nama:** Wildhan Valerian
-**NIM:** (isi NIM)
+**NIM:** (20240140180)
 **Repository Mobile:** 0180_LaundryKilat
 
 ## Cara Menjalankan
