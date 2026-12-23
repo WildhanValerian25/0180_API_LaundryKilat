@@ -32,6 +32,14 @@ exports.create = async (req, res) => {
     if (!label || !alamat_lengkap) {
       return res.status(400).json({ message: 'Label dan alamat lengkap wajib diisi', data: null });
     }
+    // Setiap pelanggan hanya boleh punya 1 alamat
+    const [ada] = await pool.query('SELECT COUNT(*) AS jumlah FROM alamat WHERE user_id = ?', [req.user.id]);
+    if (ada[0].jumlah > 0) {
+      return res.status(409).json({
+        message: 'Kamu sudah memiliki alamat. Silakan ubah alamat yang ada.',
+        data: null,
+      });
+    }
     const [hasil] = await pool.query(
       'INSERT INTO alamat (user_id, label, alamat_lengkap, catatan) VALUES (?, ?, ?, ?)',
       [req.user.id, label, alamat_lengkap, catatan || null]
