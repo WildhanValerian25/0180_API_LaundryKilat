@@ -111,3 +111,36 @@ exports.me = async (req, res) => {
     return res.status(500).json({ message: err.message, data: null });
   }
 };
+
+// PUT /api/auth/me  (ubah profil sendiri: nama, no HP, password opsional)
+exports.updateMe = async (req, res) => {
+  try {
+    const { nama, no_hp, password_lama, password_baru } = req.body;
+    if (!nama || !String(nama).trim()) {
+      return res.status(400).json({ message: 'Nama wajib diisi', data: null });
+    }
+    const [rows] = await pool.query('SELECT * FROM users WHERE id = ?', [req.user.id]);
+    if (rows.length === 0) return res.status(404).json({ message: 'User tidak ditemukan', data: null });
+
+    let hash = rows[0].password;
+    if (password_baru) {
+      if (password_baru.length < 6) {
+        return res.status(400).json({ message: 'Password baru minimal 6 karakter', data: null });
+      }
+      if (!password_lama || !(await bcrypt.compare(password_lama, rows[0].password))) {
+        return res.status(400).json({ message: 'Password lama salah', data: null });
+      }
+      hash = await bcrypt.hash(password_baru, 10);
+    }
+
+    await pool.query('UPDATE users SET nama = ?, no_hp = ?, password = ? WHERE id = ?', [
+      String(nama).trim(), no_hp || null, hash, req.user.id,
+    ]);
+    return res.json({
+      message: 'Profil berhasil diperbarui',
+      data: { id: rows[0].id, nama: String(nama).trim(), email: rows[0].email, no_hp: no_hp || null, role: rows[0].role },
+    });
+  } catch (err) {
+    return res.status(500).json({ message: err.message, data: null });
+  }
+};
