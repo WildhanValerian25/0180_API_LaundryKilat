@@ -39,7 +39,7 @@ const parseWaktu = (waktu) => {
   return tanggal;
 };
 
-// GET /api/jadwal?search=&status=&jenis=  (admin: semua, kurir: tugasnya sendiri)
+// GET /api/jadwal?search=&status=&jenis=&tanggal=  (admin: semua, kurir: tugasnya sendiri)
 exports.getAll = async (req, res) => {
   try {
     const search = `%${req.query.search || ''}%`;
@@ -57,6 +57,11 @@ exports.getAll = async (req, res) => {
     if (req.query.jenis) {
       sql += ' AND j.jenis = ?';
       params.push(req.query.jenis);
+    }
+    if (req.query.tanggal) {
+      // format YYYY-MM-DD
+      sql += ' AND DATE(j.waktu_jadwal) = ?';
+      params.push(req.query.tanggal);
     }
     sql += ' ORDER BY j.waktu_jadwal ASC';
 
