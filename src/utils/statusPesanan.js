@@ -28,6 +28,15 @@ const ubahStatus = async (conn, pesanan, statusBaru, userId, keterangan) => {
     throw httpError(400, `Status tidak bisa diubah dari ${pesanan.status} ke ${statusBaru}`);
   }
   await conn.query('UPDATE pesanan SET status = ? WHERE id = ?', [statusBaru, pesanan.id]);
+  // Estimasi selesai = waktu cucian dijemput + durasi layanan (FR-PSN-07)
+  if (statusBaru === 'dijemput') {
+    await conn.query(
+      `UPDATE pesanan p JOIN layanan_express l ON l.id = p.layanan_id
+       SET p.estimasi_selesai = DATE_ADD(NOW(), INTERVAL l.durasi_jam HOUR)
+       WHERE p.id = ?`,
+      [pesanan.id]
+    );
+  }
   await catatLog(conn, pesanan.id, statusBaru, userId, keterangan);
 };
 
