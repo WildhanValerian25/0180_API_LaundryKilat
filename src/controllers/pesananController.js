@@ -34,9 +34,11 @@ const ambilPesanan = async (id, user) => {
 // admin: semua, pelanggan: miliknya, kurir: pesanan yang dijadwalkan ke dia
 exports.getAll = async (req, res) => {
   try {
-    const search = `%${req.query.search || ''}%`;
-    let sql = `${SELECT_PESANAN} WHERE (u.nama LIKE ? OR l.nama_layanan LIKE ? OR a.label LIKE ?)`;
-    const params = [search, search, search];
+    const kata = String(req.query.search || '').trim();
+    const search = `%${kata}%`;
+    const nomor = Number(kata.replace('#', '')) || 0; // cari juga berdasarkan nomor pesanan, contoh "12" atau "#12"
+    let sql = `${SELECT_PESANAN} WHERE (u.nama LIKE ? OR l.nama_layanan LIKE ? OR a.label LIKE ? OR p.id = ?)`;
+    const params = [search, search, search, nomor];
 
     if (req.user.role === 'pelanggan') {
       sql += ' AND p.pelanggan_id = ?';
@@ -130,7 +132,7 @@ exports.create = async (req, res) => {
 
 // PUT /api/pesanan/:id
 // pelanggan: ubah layanan/alamat/catatan selama masih menunggu_jemput
-// admin: isi berat cucian -> total harga & estimasi selesai dihitung otomatis
+// admin: isi berat cucian -> total harga dihitung otomatis
 exports.update = async (req, res) => {
   try {
     const pesanan = await ambilPesanan(req.params.id, req.user);
@@ -162,15 +164,14 @@ exports.update = async (req, res) => {
       throw httpError(400, 'Berat hanya bisa diisi setelah cucian dijemput');
     }
     const totalHarga = berat * Number(pesanan.harga_per_kg);
-    const estimasi = new Date(Date.now() + pesanan.durasi_jam * 60 * 60 * 1000);
 
     await pool.query(
-      'UPDATE pesanan SET berat_kg = ?, total_harga = ?, estimasi_selesai = ? WHERE id = ?',
-      [berat, totalHarga, estimasi, pesanan.id]
+      'UPDATE pesanan SET berat_kg = ?, total_harga = ? WHERE id = ?',
+      [berat, totalHarga, pesanan.id]
     );
     return res.json({
       message: 'Berat dan total harga berhasil disimpan',
-      data: { id: pesanan.id, berat_kg: berat, total_harga: totalHarga, estimasi_selesai: estimasi },
+      data: { id: pesanan.id, berat_kg: berat, total_harga: totalHarga },
     });
   } catch (err) {
     return kirimError(res, err);
@@ -218,12 +219,12 @@ exports.batal = async (req, res) => {
   }
 };
 
-// DELETE /api/pesanan/:id  (admin, hanya pesanan selesai/dibatalkan)
+// DELETE /api/pesanan/:id  (admin, hanya pesanan yang dibatalkan - FR-PSN-04)
 exports.remove = async (req, res) => {
   try {
     const pesanan = await ambilPesanan(req.params.id, req.user);
-    if (!['selesai', 'dibatalkan'].includes(pesanan.status)) {
-      throw httpError(409, 'Hanya pesanan selesai atau dibatalkan yang bisa dihapus');
+    if (pesanan.status !== 'dibatalkan') {
+      throw httpError(409, 'Hanya pesanan yang dibatalkan yang bisa dihapus');
     }
     await pool.query('DELETE FROM pesanan WHERE id = ?', [pesanan.id]);
     return res.json({ message: 'Pesanan berhasil dihapus', data: null });
